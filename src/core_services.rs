@@ -565,6 +565,9 @@ mod tests {
         // Crear archivo para cuarentena
         let test_file = temp_dir.path().join("test_quarantine.txt");
         std::fs::write(&test_file, "Test file for quarantine").unwrap();
+        // Windows may resolve an 8.3 temporary directory and use an extended path.
+        // Resolve the path before quarantine removes the original file.
+        let expected_path = std::fs::canonicalize(&test_file).unwrap();
 
         // Poner en cuarentena
         let entry = services
@@ -581,7 +584,7 @@ mod tests {
             .unwrap();
         match notification {
             CoreNotification::FileQuarantined { original_path, .. } => {
-                assert_eq!(original_path, test_file.to_string_lossy().to_string());
+                assert_eq!(original_path, expected_path.to_string_lossy().to_string());
             }
             _ => panic!("Notificación incorrecta"),
         }
@@ -590,7 +593,7 @@ mod tests {
         let restored_path = services
             .restore_from_quarantine(&entry.quarantine_name)
             .unwrap();
-        assert_eq!(restored_path, test_file);
+        assert_eq!(restored_path, expected_path);
         assert!(test_file.exists());
 
         // Verificar notificación de restauración
@@ -600,7 +603,7 @@ mod tests {
             .unwrap();
         match notification {
             CoreNotification::FileRestored { original_path, .. } => {
-                assert_eq!(original_path, test_file.to_string_lossy().to_string());
+                assert_eq!(original_path, expected_path.to_string_lossy().to_string());
             }
             _ => panic!("Notificación incorrecta"),
         }
@@ -627,6 +630,9 @@ mod tests {
 
         // Crear archivo malicioso en la carpeta monitoreada
         let malicious_file = temp_dir.path().join("realtime_test.txt");
+        let expected_path = std::fs::canonicalize(temp_dir.path())
+            .unwrap()
+            .join("realtime_test.txt");
         std::fs::write(&malicious_file, "This file contains MALWARE_TEST pattern").unwrap();
 
         // Esperar a que el monitor detecte el archivo
@@ -636,7 +642,7 @@ mod tests {
             .unwrap();
         match notification {
             CoreNotification::ThreatDetected { path, .. } => {
-                assert_eq!(path, malicious_file.to_string_lossy().to_string());
+                assert_eq!(path, expected_path.to_string_lossy().to_string());
             }
             _ => panic!("Notificación incorrecta"),
         }
