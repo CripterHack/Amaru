@@ -1,5 +1,11 @@
 # Amaru development status
 
+## Validation update on 2026-12-10
+
+PR #4 is still a draft and not ready to merge or release. On revision `b37252125d91f075859d95bedaa3cc2f376613ea`, [component validation](https://github.com/CripterHack/Amaru/actions/runs/45972494356) passed all five jobs, including signature tests, Rust components on Windows and Linux, frontend and documentation checks. [Windows application build](https://github.com/CripterHack/Amaru/actions/runs/45972494321) failed: 60 of 62 core library tests passed; the two assertions used differently represented paths to the same temporary Windows files. Both executables and the installer built and their native imports passed validation, but the installed-application smoke test returned exit code 1. The tested installer checksum and artifact were not produced.
+
+The follow-up test-only commit `0cb948215d9c94cf8c7462314b4a1eb7ad8a72d2` compares the canonical fixture paths. That change requires a new passing Windows CI run; it does not establish that the installer smoke test is fixed. Issues #2 and #3 remain open until the integration is verified. Installer, runtime acceptance on a disposable Windows 11 x64 system and production signing remain outstanding.
+
 ## Integration status on 2026-11-27
 
 Amaru targets Windows 11 x64 and remains experimental. The integration work builds on `850ec7e` and is tracked in [PR #4](https://github.com/CripterHack/Amaru/pull/4). Check the run for the revision you are installing. [Windows application workflow](.github/workflows/windows-build.yml) · [Component validation](.github/workflows/validation.yml)
