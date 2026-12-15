@@ -42,6 +42,10 @@ VIAddVersionKey "FileDescription" "Instalador de ${PRODUCT_NAME}"
 VIAddVersionKey "FileVersion" "${PRODUCT_VERSION}"
 VIAddVersionKey "ProductVersion" "${PRODUCT_VERSION}"
 
+; Keep silent installer failures distinguishable in CI without changing the gate.
+!define EXIT_SERVICE_PREPARE 31
+!define EXIT_SERVICE_INSTALL 32
+
 ; Variables
 Var PreviousInstallDir
 Var Previous32Dir
@@ -184,7 +188,7 @@ Section "Instalación" SEC_MAIN
     StrCpy $PreviousService "Skip"
     DetailPrint "Instalación de escritorio y CLI. El servicio requiere una ruta protegida en Program Files."
   ${ElseIf} $0 != 0
-    SetErrorLevel 1
+    SetErrorLevel ${EXIT_SERVICE_PREPARE}
     Abort "No se pudo preparar el servicio Amaru."
   ${EndIf}
   SetOutPath "$INSTDIR"
@@ -232,7 +236,7 @@ Section "Instalación" SEC_MAIN
   ${If} $PreviousService != "Skip"
     !insertmacro ServiceControl Install
     ${If} $0 != 0
-      SetErrorLevel 1
+      SetErrorLevel ${EXIT_SERVICE_INSTALL}
       Abort "No se pudo iniciar o actualizar el servicio Amaru. Revise el registro del instalador."
     ${EndIf}
   ${EndIf}
