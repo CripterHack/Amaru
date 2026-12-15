@@ -217,6 +217,29 @@ if ((Test-Path -LiteralPath $userSession) -or (Get-ScheduledTask -TaskPath '\' -
 Assert-NoRunEntries
 foreach ($link in $shortcutPaths) { if (Test-Path -LiteralPath $link) { throw "Existing Amaru shortcut: $link" } }
 
+# Reproduce only the preparation step on the already-checked clean runner.
+# A failure here exposes the child process output hidden by silent NSIS.
+# A successful preflight does not replace any installed-application checks.
+$prepareInfo = [Diagnostics.ProcessStartInfo]::new()
+$prepareInfo.FileName = Join-Path $env:SystemRoot 'SysWOW64/WindowsPowerShell/v1.0/powershell.exe'
+$prepareInfo.UseShellExecute = $false
+$prepareInfo.RedirectStandardOutput = $true
+$prepareInfo.RedirectStandardError = $true
+$prepareScript = Join-Path (Split-Path -Parent $PSScriptRoot) 'installer/service-control.ps1'
+foreach ($arg in @('-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',$prepareScript,'-Phase','Prepare','-Directory',$dir,'-Previous','New')) {
+    $prepareInfo.ArgumentList.Add($arg)
+}
+$prepare = [Diagnostics.Process]::Start($prepareInfo)
+try {
+    $stdout = $prepare.StandardOutput.ReadToEndAsync()
+    $stderr = $prepare.StandardError.ReadToEndAsync()
+    if (-not $prepare.WaitForExit(90000)) { $prepare.Kill(); throw 'The clean-runner service preparation timed out.' }
+    if ($prepare.ExitCode -ne 0) {
+        throw "Clean-runner service preparation failed ($($prepare.ExitCode)):`n$($stderr.GetAwaiter().GetResult())`n$($stdout.GetAwaiter().GetResult())"
+    }
+    Write-Host 'Direct 32-bit PowerShell service preparation passed on the clean runner.'
+} finally { $prepare.Dispose() }
+
 try {
     Invoke-Setup $installerPath "/S /D=$dir"
     foreach ($file in @($cli,$desktop,$uninstaller,(Join-Path $dir 'config.toml'),(Join-Path $dir 'signatures/official/eicar_test.yar'))) {
